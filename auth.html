@@ -83,7 +83,7 @@ body{background:var(--void);color:var(--t2);font-family:'Outfit',sans-serif;font
 .stat .num{font-family:'Cormorant Garamond',serif;font-size:2rem;color:var(--sap-l);font-weight:600;line-height:1}
 .stat .lbl{font-family:'DM Mono',monospace;font-size:.48rem;letter-spacing:.15em;text-transform:uppercase;color:var(--t4);margin-top:.28rem}
 </style>
-</head>
+<script src="auth-support.js"></script></head>
 <body>
 
 <canvas id="cosmos"></canvas>
@@ -161,10 +161,10 @@ const SB_URL='https://rqytpqaswofdwhmsaykn.supabase.co';
 const SB_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJxeXRwcWFzd29mZHdobXNheWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5MTU5MzksImV4cCI6MjA4ODQ5MTkzOX0.vzsT4oWSxKoWzfDmw7SaCaImA6_SshYwuLA9_nmNHtg';
 const EDGE=SB_URL+'/functions/v1';
 let sb;
-try{sb=supabase.createClient(SB_URL,SB_ANON);}catch(e){}
+try{sb=supabase.createClient(SB_URL,SB_ANON);EmberAuth.installRecovery(sb);}catch(e){}
 
 window.onload=async()=>{
-  if(sb){const{data:{session}}=await sb.auth.getSession();if(session?.user)window.location.href='app.html';}
+  if(sb){const{data:{session}}=await sb.auth.getSession();if(session?.user&&!EmberAuth.recoveryRequested)window.location.href='app.html';}
   buildTicker();
 };
 
@@ -180,7 +180,7 @@ async function signIn(){
   const pass=document.getElementById('si-pass').value;
   if(!email||!pass){setMsg('Please fill in both fields.','error');return;}
   setMsg('Signing in...','');
-  const{error}=await sb.auth.signInWithPassword({email,password:pass});
+  const{error}=await EmberAuth.request(token=>sb.auth.signInWithPassword({email,password:pass,options:{captchaToken:token}}));
   if(error){setMsg(error.message,'error');return;}
   setMsg('Welcome back! Redirecting...','success');
   setTimeout(()=>window.location.href='app.html',800);
@@ -192,7 +192,7 @@ async function signUp(){
   const pass=document.getElementById('su-pass').value;
   if(!name||!email||pass.length<8){setMsg('Please fill all fields (password min 8 chars).','error');return;}
   setMsg('Creating your account...','');
-  const{data,error}=await sb.auth.signUp({email,password:pass,options:{data:{full_name:name,plan:'explorer'}}});
+  const{data,error}=await EmberAuth.request(token=>sb.auth.signUp({email,password:pass,options:{captchaToken:token,data:{full_name:name,plan:'explorer'}}}));
   if(error){setMsg(error.message,'error');return;}
   if(data.user){
     await sb.from('profiles').upsert({id:data.user.id,full_name:name,email,plan:'explorer'}).catch(()=>{});
@@ -206,7 +206,7 @@ async function signUp(){
 async function resetPassword(){
   const email=document.getElementById('rs-email').value.trim();
   if(!email){setMsg('Please enter your email.','error');return;}
-  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+'/auth.html'});
+  const{error}=await EmberAuth.request(token=>sb.auth.resetPasswordForEmail(email,{captchaToken:token,redirectTo:window.location.origin+'/auth.html'}));
   if(error)setMsg(error.message,'error');
   else setMsg('Reset link sent — check your inbox.','success');
 }
